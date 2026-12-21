@@ -1,0 +1,13 @@
+{"at": "2026-12-18T23:56:00Z", "items": [
+{"name": "Bananes", "aisle": "fruits"},
+{"name": "Pommes", "aisle": "fruits"},
+{"name": "Citrons", "aisle": "fruits"},
+{"name": "Pain", "aisle": "pain"},
+{"name": "Poulet", "aisle": "viande"},
+{"name": "Lait", "aisle": "frais"},
+{"name": "Yaourts", "aisle": "frais"},
+{"name": "Œufs", "aisle": "frais"},
+{"name": "Pâtes", "aisle": "epicerie"},
+{"name": "Riz", "aisle": "epicerie"},
+{"name": "Eau gazeuse", "aisle": "boissons"}
+]}

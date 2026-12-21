@@ -1,0 +1,8 @@
+{"ownLook": true, "level": 3, "use": "personal", "core": "one historical event of this date from French Wikipedia's ephemeris, each morning; date written out in words, big headline, two lines of text; tap opens the Wikipedia article", "asked": "old newspaper front page: date in full words, big headline, two lines of text, serif font, yellowed paper ground", "theme": false, "build": "news",
+"things": ["newspaper masthead", "front page rule lines", "column of text", "dateline", "printed headline", "paper sheet"],
+"ideas": [
+{"name": "Old front page", "body": "yellowed paper ground, black serif masthead with thin double rule, big serif headline, two lines of body text", "holds": "dateline holds the date and year, headline holds the event, body holds 2 lines", "detail": "no photos, no texture", "own": false, "ground": "#EFE3C2 #1E1A14 #E3D3A8 #7A2E1E; dark twin #2A2418", "type": "serif", "rows": "none, one story", "fit": 5, "calm": false},
+{"name": "Telegram", "body": "pale strip with typed words", "holds": "strip holds the event", "detail": "no list", "own": false, "ground": "#F4EFD9 #222222 #E6DDBF #B33A2A", "type": "default", "rows": "none", "fit": 3, "calm": false},
+{"name": "Calendar leaf", "body": "tear-off calendar page, day number huge, event under", "holds": "day number hero", "detail": "no headline", "own": false, "ground": "#FFFFFF #C0392B #1A1A1A #F2F2F2", "type": "default", "rows": "none", "fit": 3, "calm": false},
+{"name": "Plain card", "body": "white card, ink headline, gray text", "holds": "date top, headline, text", "detail": "no extra color", "own": false, "ground": "#FFFFFF #1A1A1A #F1F2F4 #8A5A2B; dark #121419", "type": "default", "rows": "none", "fit": 4, "calm": true}
+]}

@@ -1,0 +1,30 @@
+{
+ "skill": "b2231ac8.0970615e",
+ "harness": "1.1",
+ "name": "L'Éphéméride",
+ "prompt": "Un widget d'écran d'accueil, grande taille, qui affiche chaque matin un événement historique qui s'est passé à la même date, pris dans l'éphéméride de Wikipédia en français. Présenté façon une de journal de l'époque : la date en toutes lettres, un gros titre et deux lignes de texte, en police à empattements sur fond papier jauni. Un appui ouvre l'article Wikipédia. Puis : afficher tous les événements du jour de l'éphéméride, page par page, chacun ouvrant son article Wikipédia.",
+ "look": {
+  "level": 3,
+  "style": "Old front page",
+  "idea": "Ce qui s'est passé un jour comme aujourd'hui",
+  "hero": "the headline of the event, like a newspaper front page",
+  "archetype": "headline",
+  "palette": "yellowed paper ground, black ink, oxblood red dateline and link",
+  "type": "serif"
+ },
+ "hosts": [
+  "fr.wikipedia.org",
+  "api.wikimedia.org"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "asked",
+   "words": "chaque matin",
+   "minutes": 180
+  }
+ ]
+}
