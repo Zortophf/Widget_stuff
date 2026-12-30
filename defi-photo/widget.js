@@ -115,16 +115,21 @@ const PICKS = 3, COMBO = 5;
 const proposalsOf = (ctx, day) => {
   const kind = ONLY[settingsOf(ctx).option] ?? null, list = kind ? ALL.filter(c => c.kind === kind) : ALL, n = list.length;
   const step = [37, 41, 43, 47, 53].find(a => gcd(a, n) === 1);
-  return daysFrom(0, PICKS).map(k => ({ ...list[(((day * PICKS + k) * step) % n + n) % n], k }));
+  const r = rollOf(ctx, day), base = day * PICKS + r * PICKS * 11;
+  return daysFrom(0, PICKS).map(k => ({ ...list[(((base + k) * step) % n + n) % n], k }));
 };
+// "Autres défis": a new set of 3 for today, when none can be done here. `roll` counts the sets of the day
+const rollOf = (ctx, day) => { const s = ctx.state.roll || {}; return s.day === day ? s.r || 0 : 0; };
 const shownOf = (ctx, day) => { const s = ctx.state.skip || {}; return s.day === day ? ((s.n % PICKS) + PICKS) % PICKS : 0; };
 const challengeOf = (ctx, day) => proposalsOf(ctx, day)[shownOf(ctx, day)];
 // Points: 1 for each challenge done, 5 when the 3 are on 1 photo. `marks` keeps them by day; a day in `done` with no mark (older version) is 1 point
 const markOf = (ctx, day) => (ctx.state.marks || {})[day] ?? ((ctx.state.done || []).includes(day) ? { picks: [0], combo: false } : { picks: [], combo: false });
-const ptsOf = m => (m.combo ? COMBO : (m.picks || []).length);
+// A pick is k + 3 x the set (k alone in the first set). A combo counts 5 for its 3 picks, the picks of other sets 1 each
+const ptsOf = m => (m.combo ? COMBO + Math.max(0, (m.picks || []).length - PICKS) : (m.picks || []).length);
+const keyOf = (ctx, day, k) => k + PICKS * rollOf(ctx, day);
 const setMark = (ctx, day, m) => {
   const marks = Object.fromEntries(Object.entries(ctx.state.marks || {}).filter(([d]) => +d > day - 400 && +d !== day)), empty = !ptsOf(m);
-  if (!empty) marks[day] = { picks: [...new Set(m.picks || [])].sort(), combo: !!m.combo };
+  if (!empty) marks[day] = { picks: [...new Set(m.picks || [])].sort((a, b) => a - b), combo: !!m.combo, cr: m.combo ? m.cr ?? 0 : undefined };
   const done = (ctx.state.done || []).filter(d => d !== day && d > day - 400);
   ctx.state.marks = marks; ctx.state.done = empty ? done : [...done, day];
 };
@@ -138,26 +143,37 @@ widget = {
   settings: {
     option: { title: "Type de défi", type: "list", choices: Object.keys(ONLY), default: "Tout" },
   },
-  initialState: { done: [], skip: null, marks: {}, help: false },
+  initialState: { done: [], skip: null, marks: {}, help: false, roll: null },
   refreshMinutes: 720,
   timeline(ctx) { return midnights(ctx.now); },
   actions: {
     // Ticks 1 challenge of today on or off (1 point each)
-    pick(ctx, a) { const today = todayOf(ctx), m = markOf(ctx, today), k = ((a?.k ?? 0) % PICKS + PICKS) % PICKS;
-      const picks = m.combo ? daysFrom(0, PICKS).filter(x => x !== k) : m.picks.includes(k) ? m.picks.filter(x => x !== k) : [...m.picks, k];
-      setMark(ctx, today, { picks, combo: false }); },
-    // The 3 challenges on the same photo: 5 points
-    combo(ctx) { const today = todayOf(ctx), m = markOf(ctx, today); setMark(ctx, today, m.combo ? { picks: [], combo: false } : { picks: daysFrom(0, PICKS), combo: true }); },
-    log(ctx) { const today = todayOf(ctx); if (!ptsOf(markOf(ctx, today))) setMark(ctx, today, { picks: [shownOf(ctx, today)], combo: false }); },
-    next(ctx) { const today = todayOf(ctx); ctx.state.skip = { day: today, n: (shownOf(ctx, today) + 1) % PICKS }; },
+    pick(ctx, a) { const today = todayOf(ctx), m = markOf(ctx, today), r = rollOf(ctx, today), key = keyOf(ctx, today, ((a?.k ?? 0) % PICKS + PICKS) % PICKS);
+      // A tick in the set of the combo undoes the combo, and keeps the 2 others
+      if (m.combo && m.cr === r) return setMark(ctx, today, { picks: m.picks.filter(x => x !== key), combo: false });
+      setMark(ctx, today, { ...m, picks: m.picks.includes(key) ? m.picks.filter(x => x !== key) : [...m.picks, key] }); },
+    // The 3 challenges of the set on show, on the same photo: 5 points
+    combo(ctx) { const today = todayOf(ctx), m = markOf(ctx, today), r = rollOf(ctx, today), set = daysFrom(0, PICKS).map(k => keyOf(ctx, today, k));
+      if (m.combo && m.cr === r) return setMark(ctx, today, { picks: m.picks.filter(x => !set.includes(x)), combo: false });
+      if (m.combo) return;   // 1 combo a day
+      setMark(ctx, today, { picks: [...m.picks.filter(x => !set.includes(x)), ...set], combo: true, cr: r }); },
+    log(ctx) { const today = todayOf(ctx); if (!ptsOf(markOf(ctx, today))) setMark(ctx, today, { picks: [keyOf(ctx, today, shownOf(ctx, today))], combo: false }); },
+    // Small and medium show 1 at a time: after the 3rd, ⇄ brings 3 new ones
+    next(ctx) { const today = todayOf(ctx), n = shownOf(ctx, today) + 1;
+      if (n >= PICKS && (ctx.family === "small" || ctx.family === "medium")) return widget.actions.reroll(ctx);
+      ctx.state.skip = { day: today, n: n % PICKS }; },
+    // 3 new challenges for today. The points of the day stay
+    reroll(ctx) { const today = todayOf(ctx); ctx.state.roll = { day: today, r: rollOf(ctx, today) + 1 }; ctx.state.skip = { day: today, n: 0 }; },
     // Shows what each challenge means, in place of its name, until a second tap
     help(ctx) { ctx.state.help = !ctx.state.help; },
   },
-  leftOut: { small: ["combo", "help"], medium: ["combo"], large: ["next"], extraLarge: ["next"] },   // large and up show the 3 proposals at once
+  leftOut: { small: ["combo", "help", "reroll"], medium: ["combo", "reroll"],   // there ⇄ rerolls after the 3rd
+ large: ["next"], extraLarge: ["next"] },   // large and up show the 3 proposals at once
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
     const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today), m = st.m, why = !!ctx.state.help;
-    const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n }), has = k => m.combo || m.picks.includes(k);
+    const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n }), r = rollOf(ctx, st.today), has = k => (m.combo && (m.cr ?? 0) === r) || m.picks.includes(k + PICKS * r);
+    const rerollBtn = (o = {}) => round("arrows-clockwise", "Autres défis", "reroll", undefined, { color: { color: INK, opacity: 0.7 }, ...o });
     const helpBtn = (o = {}) => round("question", why ? "Masquer les définitions" : "Voir les définitions", "help", undefined, { style: why ? "fill" : undefined, color: why ? ACCENT : { color: INK, opacity: 0.7 }, frameAlign: "trailing", ...o });
     // Perforations: a run of small holes of the ground's color, along the strip
     const holes = (len, across) => { const n = Math.max(1, Math.floor((len - 6) / 14)), hole = RoundedRectangle({ radius: 2, fill: GROUND, width: across ? 8 : 6, height: across ? 6 : 8 });
@@ -197,8 +213,8 @@ widget = {
         VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, HStack({ align: "top", spacing: 4, ...WIDE }, hero("Points", String(st.total), 28), Spacer({ minLength: 0 }), VStack({ margin: { top: -4, trailing: -4 } }, helpBtn())), Spacer({ minLength: 8 }),
           VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), pickBtn(has(c.k) ? "Réussi" : "Fait", { icon: undefined, height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
     const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "short" });
-    const head = HStack({ spacing: 8, height: 40 }, pair("Défi photo du jour", date + " · " + ptsWord(st.total) + " · série " + st.run + " j", 15), VStack({ margin: { trailing: -4 } }, helpBtn({ height: 40 })));
-    const comboBtn = main(m.combo ? "Combo fait · 5 pts" : "Les 3 sur 1 photo · 5 pts", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", ...WIDE, margin: LOW });
+    const head = HStack({ spacing: 8, height: 40 }, pair("Défi photo du jour", date + " · " + ptsWord(st.total) + " · série " + st.run + " j", 15), rerollBtn({ height: 40 }), VStack({ margin: { trailing: -4 } }, helpBtn({ height: 40 })));
+    const comboBtn = main(m.combo ? "Combo fait · 5 pts" : "Les 3 sur 1 photo · 5 pts", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", ...WIDE, margin: LOW, hidden: m.combo && (m.cr ?? 0) !== r });
     const pastTitle = pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best));
     if (f === "large")
       return VStack(col, head, gap(10), VStack({ margin: { horizontal: -4 } }, strip(W - 32)), Spacer({ minLength: 10 }), comboBtn);
