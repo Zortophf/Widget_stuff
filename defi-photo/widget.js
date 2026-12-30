@@ -29,8 +29,10 @@ const bestStreak = (markOf, first, today) => { let best = 0, run = 0; for (let d
 const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
 
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" }, WIDE = { maxWidth: "infinity" }, LOW = { horizontal: -4, bottom: -4 };
-const GROUND = P("#FFBFDC", "#3E162B"), ACCENT = P("#800953", "#FFA9D2"), INK = P("#331123", "#FFECF4");
-const { t, second, main, quiet, round, tile, hero, pair, root } = system({ ground: GROUND, well: P("#FFA3CF", "#53223B"), ink: INK, gray: P("#331123BF", "#FFECF4B8"), accent: ACCENT, muted: P("#331123B8", "#FFECF49E") });
+const GROUND = P("#F2E8DA", "#14100D"), ACCENT = P("#9A4A00", "#FFB347"), INK = P("#2A1E16", "#F6EBDD");
+// The film: a dark strip with holes of the ground's color, frames darker still, words in cream and amber
+const STRIP = "#2E241D", FRAME = "#120E0B", CREAM = "#F6EBDD", CREAM2 = "#F6EBDDB8", AMBER = "#FFB347";
+const { t, second, main, quiet, round, tile, hero, pair, root } = system({ ground: GROUND, well: P("#E6D6C0", "#2A211B"), ink: INK, gray: P("#2A1E16BF", "#F6EBDDB8"), accent: ACCENT, muted: P("#2A1E16B8", "#F6EBDD9E") });
 const KINDS = ["Thème", "Objet", "Couleur", "Technique", "Contrainte", "Nature", "Ville"];
 const LISTS = [
   ["Le reflet", "Les ombres", "Le mouvement", "La symétrie", "Les lignes", "Le contre-jour", "La texture", "Le minimalisme", "La répétition", "La solitude", "La vitesse", "L'attente", "La nature en ville", "Les mains", "Le chaos", "La géométrie", "Le silence", "L'heure dorée", "La nuit", "La pluie", "Le temps qui passe", "La lumière d'une fenêtre", "Un cadre dans le cadre", "Les contrastes", "La foule", "Le vide", "Les courbes", "La perspective", "Le flou", "Le quotidien"],
@@ -155,54 +157,57 @@ widget = {
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
     const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today), m = st.m, why = !!ctx.state.help;
-    const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n });
-    const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" }), has = k => m.combo || m.picks.includes(k);
-    const doneBtn = (o = {}) => main(has(c.k) ? "Fait · 1 pt" : "C'est fait", "pick", { k: c.k }, { icon: has(c.k) ? "check-circle" : "camera", ...WIDE, ...o });
-    const comboBtn = quiet(m.combo ? "Combo 5 pts" : "Les 3 en 1", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", height: 40, width: 150 });
+    const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n }), has = k => m.combo || m.picks.includes(k);
     const helpBtn = (o = {}) => round("question", why ? "Masquer les définitions" : "Voir les définitions", "help", undefined, { style: why ? "fill" : undefined, color: why ? ACCENT : { color: INK, opacity: 0.7 }, frameAlign: "trailing", ...o });
-    const others = proposalsOf(ctx, st.today).filter(p => p.k !== c.k);
-    // The other proposals of the day: a tap ticks one, 1 point each. With the definitions on, the second line says what it means
-    const alt = p => { const on = has(p.k);
-      return Button({ action: "pick", args: { k: p.k } }, HStack({ spacing: 12, height: 36, maxWidth: "infinity" },
-        Icon(on ? "check-circle" : "circle", { font: 20, style: on ? "fill" : "regular", color: on ? ACCENT : { color: INK, opacity: 0.6 }, label: (on ? "Fait : " : "Pas fait : ") + p.text }),
-        why ? VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, t(p.text, 15, "semibold", LEFT), second(whyOf(p), 13, LEFT))
-          : VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)))); };
-    const alts = VStack({ spacing: 0, ...WIDE }, others.map(alt));
-    // The motif: a slide mount. The thick frame holds the date, its window holds the challenge, or what it means
-    const mount = (w, h, size, lines, dated = true) => ZStack({ width: w, height: h },
-      RoundedRectangle({ radius: 16, fill: ACCENT }),
-      VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 10, top: 10, bottom: dated ? 0 : 10 } },
-        VStack({ align: "leading", spacing: dated ? 4 : 8, padding: dated ? 12 : 10, background: GROUND, cornerRadius: 8, ...FULL, frameAlign: "topLeading" },
-          why ? second(c.text, dated ? 15 : 13, { lineLimit: 2, ...LEFT }) : second("Choix " + (c.k + 1) + " · " + c.kind, 15, LEFT),
-          why ? t(whyOf(c), dated ? 17 : 15, "semibold", { lineLimit: dated ? 2 : 3, ...LEFT }) : t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
-        dated ? t("Défi du " + date + (st.todayPts ? " · " + ptsWord(st.todayPts) : ""), 13, "semibold", { color: GROUND, height: 26 }) : null));
-    const week = (w) => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
+    // Perforations: a run of small holes of the ground's color, along the strip
+    const holes = (len, across) => { const n = Math.max(1, Math.floor((len - 6) / 14)), hole = RoundedRectangle({ radius: 2, fill: GROUND, width: across ? 8 : 6, height: across ? 6 : 8 });
+      return across ? HStack({ spacing: 6, width: len, height: 14 }, daysFrom(0, n).map(() => hole)) : VStack({ spacing: 6, width: 18, height: len }, daysFrom(0, n).map(() => hole)); };
+    const mark = (p, on) => Icon(on ? "check-circle" : "circle", { font: 20, style: on ? "fill" : "regular", color: on ? AMBER : { color: CREAM, opacity: 0.6 }, label: (on ? "Fait : " : "Pas fait : ") + p.text });
+    // A frame of the film: its number and kind in amber, the challenge in cream. With the definitions on: the challenge, then what it means
+    const words = (p, size, lines, help = why) => help
+      ? VStack({ align: "leading", spacing: 2, ...LEFT }, t(p.text, 13, "semibold", { color: AMBER, lineLimit: size > 15 ? 1 : 2, ...LEFT }), t(whyOf(p), 13, "regular", { color: CREAM2, lineLimit: 2, ...LEFT }))
+      : VStack({ align: "leading", spacing: 2, ...LEFT }, t((p.k + 1) + " · " + p.kind, 13, "semibold", { color: AMBER, ...LEFT }), t(p.text, size, "bold", { color: CREAM, lineLimit: lines, lineGap: 0, ...LEFT, accentable: true }));
+    // Large and up: the strip runs down, holes at both sides, the 3 proposals as 3 frames. A tap on a frame ticks it (1 point)
+    const ROW = 64, strip = w => { const h = PICKS * ROW + (PICKS - 1) * 6 + 12;
+      return ZStack({ width: w, height: h }, RoundedRectangle({ radius: 6, fill: STRIP }),
+        HStack({ spacing: 0, width: w, height: h }, holes(h - 8, false),
+          VStack({ spacing: 6, maxWidth: "infinity" }, proposalsOf(ctx, st.today).map(p => Button({ action: "pick", args: { k: p.k } },
+            HStack({ spacing: 10, height: ROW, padding: { horizontal: 10 }, background: FRAME, cornerRadius: 3, border: has(p.k) ? { color: AMBER, width: 2 } : { color: FRAME, width: 2 }, maxWidth: "infinity" },
+              words(p, 15, 2), mark(p, has(p.k)))))),
+          holes(h - 8, false))); };
+    // Small and medium: 1 frame across, holes over and under it: the proposal on show, ⇄ goes to the next
+    const frame = (w, h, size, lines, help) => ZStack({ width: w, height: h }, RoundedRectangle({ radius: "concentric", fill: STRIP }),
+      VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 6 } }, holes(w - 12, true),
+        // Room is short here: the challenge alone, or with the definitions on, what it means
+        VStack({ align: "leading", spacing: 0, padding: { horizontal: 8, vertical: 6 }, background: FRAME, cornerRadius: 3, ...FULL, frameAlign: "topLeading" },
+          help ? t(whyOf(c), size, "semibold", { color: CREAM, lineLimit: lines, lineGap: 0, ...LEFT }) : t(c.text, size, "bold", { color: CREAM, lineLimit: lines, lineGap: 0, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
+        Spacer({ minLength: 6, maxHeight: 6 })));
+    const week = w => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
       return HStack({ spacing: 0, width: w, label: st.run ? "Série de " + daysWord(st.run) : "Aucun défi cette semaine" }, days.map(d => { const on = st.done.has(d), now = d === st.today;
         return VStack({ spacing: 6, width: cw }, t(sayDay(d, ctx.locale, { weekday: "narrow" }), 13, now ? "bold" : "regular", { color: now ? INK : { color: INK, opacity: 0.7 }, label: sayDay(d, ctx.locale, { weekday: "long" }) + (on ? ", " + ptsWord(ptsOf(markOf(ctx, d))) : ", pas fait") }),
           ZStack({ width: 20, height: 20 }, Circle({ fill: on ? ACCENT : { color: INK, opacity: 0.18 } }), now && !on ? Circle({ stroke: ACCENT, lineWidth: 2 }) : null)); })); };
     const history = (w, h) => Dots({ data: daysFrom(st.today - 41, 42).map(d => (st.done.has(d) ? Math.max(0.4, ptsOf(markOf(ctx, d)) / COMBO) : 0)), columns: 14, gap: 0.3, shape: "rounded", color: ACCENT, today: 41, width: w, height: h, label: monthWord(st.month) });
-    const runLine = ptsWord(st.total) + " · série " + st.run + " j";
+    const pickBtn = (label, o) => main(label, "pick", { k: c.k }, { icon: has(c.k) ? "check-circle" : "camera", ...o });
     if (f === "small")
-      return VStack(col, t(c.text, 17, "bold", { lineLimit: 3, ...LEFT, accentable: true }), Spacer({ minLength: 8 }),
+      return VStack(col, VStack({ margin: { horizontal: -4, top: -4 } }, frame(W - 32, 86, 15, 3, false)), Spacer({ minLength: 8 }),
         HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), Button({ action: "pick", args: { k: c.k } }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
           Icon(has(c.k) ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: has(c.k) ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
     if (f === "medium") { const rw = 108, mw = W - 40 - 12 - rw + 4;
-      return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, mount(mw, H - 32, 15, 3, false)),
+      return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, frame(mw, H - 32, 15, 3, why)),
         VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, HStack({ align: "top", spacing: 4, ...WIDE }, hero("Points", String(st.total), 28), Spacer({ minLength: 0 }), VStack({ margin: { top: -4, trailing: -4 } }, helpBtn())), Spacer({ minLength: 8 }),
-          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), main(has(c.k) ? "Réussi" : "Fait", "pick", { k: c.k }, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
-    const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine), VStack({ margin: { trailing: -4 } }, helpBtn({ height: 40 })));
-    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, comboBtn, doneBtn());
-    const big = c.text.length > 16 ? 20 : 28;
+          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), pickBtn(has(c.k) ? "Réussi" : "Fait", { icon: undefined, height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
+    const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "short" });
+    const head = HStack({ spacing: 8, height: 40 }, pair("Défi photo du jour", date + " · " + ptsWord(st.total) + " · série " + st.run + " j", 15), VStack({ margin: { trailing: -4 } }, helpBtn({ height: 40 })));
+    const comboBtn = main(m.combo ? "Combo fait · 5 pts" : "Les 3 sur 1 photo · 5 pts", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", ...WIDE, margin: LOW });
+    const pastTitle = pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best));
     if (f === "large")
-      return VStack(col, head, gap(8), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 134, big, 2)), gap(12), alts, Spacer({ minLength: 12 }), buttons);
+      return VStack(col, head, gap(10), VStack({ margin: { horizontal: -4 } }, strip(W - 32)), Spacer({ minLength: 10 }), comboBtn);
     if (f === "extraLarge")
-      return VStack(col, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 134, big, 2)), gap(12), alts, gap(12), week(W - 40), gap(12),
-        pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(W - 40, 64), Spacer({ minLength: 12 }), buttons);
+      return VStack(col, head, gap(12), VStack({ margin: { horizontal: -4 } }, strip(W - 32)), gap(16), week(W - 40), gap(16), pastTitle, gap(8), history(W - 40, 64), Spacer({ minLength: 12 }), comboBtn);
     const cw = (W - 40 - 32) / 2;
     return HStack({ ...root, spacing: 32, align: "top" },
-      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(cw + 8, 190, big, 3)), Spacer({ minLength: 12 }), buttons),
-      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, alts, gap(16), week(cw), gap(16),
-        pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(cw, 64), Spacer({ minLength: 0 })));
+      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, head, gap(10), VStack({ margin: { horizontal: -4 } }, strip(cw + 8)), Spacer({ minLength: 10 }), comboBtn),
+      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, week(cw), gap(16), pastTitle, gap(8), history(cw, 96), Spacer({ minLength: 0 })));
   },
   lockScreen: {
     circular: ctx => { const st = statsOf(ctx); return VStack({ spacing: 0 }, Icon(st.isDone ? "check-circle" : "camera", { font: 17, label: st.isDone ? "Défi réussi" : "Défi à faire" }), Text(String(st.total), { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
