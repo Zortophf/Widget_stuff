@@ -31,24 +31,29 @@ const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widg
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" }, WIDE = { maxWidth: "infinity" }, LOW = { horizontal: -4, bottom: -4 };
 const GROUND = P("#FFBFDC", "#3E162B"), ACCENT = P("#800953", "#FFA9D2"), INK = P("#331123", "#FFECF4");
 const { t, second, main, quiet, round, tile, hero, pair, root } = system({ ground: GROUND, well: P("#FFA3CF", "#53223B"), ink: INK, gray: P("#331123BF", "#FFECF4B8"), accent: ACCENT, muted: P("#331123B8", "#FFECF49E") });
-const KINDS = ["Thème", "Objet", "Couleur", "Technique", "Contrainte"];
+const KINDS = ["Thème", "Objet", "Couleur", "Technique", "Contrainte", "Nature", "Ville"];
 const LISTS = [
   ["Le reflet", "Les ombres", "Le mouvement", "La symétrie", "Les lignes", "Le contre-jour", "La texture", "Le minimalisme", "La répétition", "La solitude", "La vitesse", "L'attente", "La nature en ville", "Les mains", "Le chaos", "La géométrie", "Le silence", "L'heure dorée", "La nuit", "La pluie", "Le temps qui passe", "La lumière d'une fenêtre", "Un cadre dans le cadre", "Les contrastes", "La foule", "Le vide", "Les courbes", "La perspective", "Le flou", "Le quotidien"],
   ["Une chaise", "Une porte", "Un escalier", "Une tasse", "Un vélo", "Une fenêtre", "Une clé", "Une feuille d'arbre", "Un panneau", "Une horloge", "Une chaussure", "Un livre", "Une flaque", "Un lampadaire", "Une bouteille", "Une fleur", "Un banc", "Une boîte aux lettres", "Une vieille voiture", "Des lunettes", "Une plante", "Un parapluie", "Un miroir", "Une boîte de conserve", "Un fruit", "Un nuage", "Une ombre portée", "Un graffiti", "Une vitrine", "Une enseigne lumineuse"],
   ["Du rouge", "Du jaune", "Du bleu", "Du vert", "De l'orange", "Du violet", "Du rose", "Noir et blanc", "Tout en blanc", "Du marron", "Du doré", "Deux couleurs seulement", "Des tons pastel", "Du néon", "Du turquoise", "Une seule couleur vive", "Du gris", "Deux couleurs opposées", "Du bordeaux", "Des tons chauds"],
   ["Une pose longue", "Un gros plan", "Vue d'en haut", "Vue d'en bas", "Un flou de bougé", "Un filé", "Une silhouette", "La règle des tiers", "Le sujet au centre", "Au grand angle", "Un arrière-plan flou", "Tout net, devant et derrière", "Un panoramique", "Un cadrage vertical", "Au format carré", "Une photo surexposée", "Une photo sous-exposée", "Un reflet dans l'eau", "À travers une vitre", "La mise au point manuelle"],
   ["Sans bouger d'où tu es", "Une seule photo, pas deux", "À hauteur de genou", "À 10 m de chez toi au plus", "Personne dans l'image", "Un inconnu, avec son accord", "Depuis un transport", "Avant 9 h", "Après le coucher du soleil", "Sans zoom", "Le sujet hors du centre", "Un détail de moins de 5 cm", "Sur ton trajet habituel", "En marchant", "Dans ta cuisine", "Au ras du sol", "Par une fenêtre", "Avec une seule lumière", "Sans regarder l'écran", "À 2 m du sujet, pas plus"],
+  ["L'écorce d'un arbre", "Un insecte", "Un oiseau", "De la mousse", "Des gouttes de rosée", "Un coucher de soleil", "Un lever de soleil", "Le ciel et ses nuages", "Une fleur sauvage", "Des herbes hautes", "Un champignon", "Des feuilles mortes", "L'eau qui coule", "Une pierre", "Des racines", "Un arbre seul", "Le vent dans les arbres", "Un chemin de terre", "Une toile d'araignée", "La brume", "Un paysage et son horizon", "Des traces dans la terre", "Une branche nue", "Le reflet d'un lac", "Une plante dans le béton", "Des fruits sur l'arbre", "Les couleurs de la saison", "Un animal, de loin", "Le soleil dans les feuilles", "Une feuille à contre-jour"],
+  ["Une façade", "Un passage piéton", "Les toits", "Un pont", "Une rue vide", "Une terrasse de café", "Un reflet dans une vitre", "Un escalier dehors", "Les lignes d'un immeuble", "Un arrêt de bus", "La ville la nuit", "Un marché", "Un chantier", "Un pochoir sur un mur", "Une bouche de métro", "Un feu tricolore", "Des vélos garés", "Une ruelle", "Une porte d'immeuble", "Un balcon", "La ville vue d'en haut", "Les passants", "Une place", "Les câbles et les fils", "Une vieille enseigne", "Les pavés", "Une gare", "Un parking", "Un mur coloré", "L'ombre des bâtiments"],
 ];
 const ALL = KINDS.flatMap((kind, k) => LISTS[k].map(text => ({ kind, text })));
-const ONLY = { "Tout": null, "Thèmes": "Thème", "Objets": "Objet", "Couleurs": "Couleur", "Techniques": "Technique", "Contraintes": "Contrainte" };
+const ONLY = { "Tout": null, "Thèmes": "Thème", "Objets": "Objet", "Couleurs": "Couleur", "Techniques": "Technique", "Contraintes": "Contrainte", "Nature": "Nature", "Ville": "Ville" };
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const todayOf = ctx => dayOf(ctx.now, ctx.timeZone);
-// The challenge of a day: a fixed shuffle of the list, so that none comes back before all have come. "Autre défi" moves on in it
-const challengeOf = (ctx, day) => {
+// 3 proposals a day, from a fixed shuffle of the list, so that none comes back before all have come. The person picks the one that they can do
+const PICKS = 3;
+const proposalsOf = (ctx, day) => {
   const kind = ONLY[settingsOf(ctx).option] ?? null, list = kind ? ALL.filter(c => c.kind === kind) : ALL, n = list.length;
-  const step = [37, 41, 43, 47, 53].find(a => gcd(a, n) === 1), s = ctx.state.skip || {}, extra = s.day === day ? s.n : 0;
-  return list[(((day + extra) * step) % n + n) % n];
+  const step = [37, 41, 43, 47, 53].find(a => gcd(a, n) === 1);
+  return daysFrom(0, PICKS).map(k => ({ ...list[(((day * PICKS + k) * step) % n + n) % n], k }));
 };
+const shownOf = (ctx, day) => { const s = ctx.state.skip || {}; return s.day === day ? ((s.n % PICKS) + PICKS) % PICKS : 0; };
+const challengeOf = (ctx, day) => proposalsOf(ctx, day)[shownOf(ctx, day)];
 const doneSet = ctx => new Set(ctx.state.done || []);
 const statsOf = ctx => { const done = doneSet(ctx), today = todayOf(ctx), mark = d => done.has(d) || undefined;
   return { done, today, isDone: done.has(today), run: streak(mark, today), best: bestStreak(mark, Math.min(today, ...done), today), month: daysFrom(today - 29, 30).filter(d => done.has(d)).length }; };
@@ -65,7 +70,8 @@ widget = {
   actions: {
     toggle(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; ctx.state.done = done.includes(today) ? done.filter(d => d !== today) : [...done, today].filter(d => d > today - 400); },
     log(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; if (!done.includes(today)) ctx.state.done = [...done, today].filter(d => d > today - 400); },
-    next(ctx) { const today = todayOf(ctx), s = ctx.state.skip; ctx.state.skip = { day: today, n: s && s.day === today ? s.n + 1 : 1 }; },
+    next(ctx) { const today = todayOf(ctx); ctx.state.skip = { day: today, n: (shownOf(ctx, today) + 1) % PICKS }; },
+    show(ctx, a) { ctx.state.skip = { day: todayOf(ctx), n: ((a?.k ?? 0) % PICKS + PICKS) % PICKS }; },
   },
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
@@ -73,13 +79,18 @@ widget = {
     const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n });
     const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" });
     const doneBtn = (o = {}) => main(st.isDone ? "Défi réussi" : "C'est fait", "toggle", undefined, { icon: st.isDone ? "check-circle" : "camera", ...WIDE, ...o });
-    const other = (o = {}) => quiet("Autre défi", "next", undefined, { icon: "shuffle", height: 40, hidden: st.isDone, ...o });
+    const others = proposalsOf(ctx, st.today).filter(p => p.k !== c.k);
+    // The other proposals of the day, for a day when the first cannot be done. A tap puts one in the mount
+    const alt = p => Button({ action: "show", args: { k: p.k } }, HStack({ spacing: 12, height: 36, maxWidth: "infinity" },
+      VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)),
+      Icon("arrow-up", { font: 17, color: { color: INK, opacity: 0.7 }, label: "Prendre ce défi : " + p.text })));
+    const alts = VStack({ spacing: 0, ...WIDE }, others.map(alt));
     // The motif: a slide mount. The thick frame holds the date, its window holds the challenge
     const mount = (w, h, size, lines, dated = true) => ZStack({ width: w, height: h },
       RoundedRectangle({ radius: 16, fill: ACCENT }),
       VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 10, top: 10, bottom: dated ? 0 : 10 } },
         VStack({ align: "leading", spacing: dated ? 4 : 8, padding: dated ? 12 : 10, background: GROUND, cornerRadius: 8, ...FULL, frameAlign: "topLeading" },
-          second(c.kind, 15), t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
+          second("Choix " + (c.k + 1) + " · " + c.kind, 15), t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
         dated ? t("Défi du " + date, 13, "semibold", { color: GROUND, height: 26 }) : null));
     const week = (w) => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
       return HStack({ spacing: 0, width: w, label: st.run ? "Série de " + daysWord(st.run) : "Aucun défi cette semaine" }, days.map(d => { const on = st.done.has(d), now = d === st.today;
@@ -89,24 +100,24 @@ widget = {
     const runLine = st.run ? "Série de " + daysWord(st.run) : "Pas encore de série";
     if (f === "small")
       return VStack(col, t(c.text, 17, "bold", { lineLimit: 3, ...LEFT, accentable: true }), Spacer({ minLength: 8 }),
-        HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre défi", "next", undefined, { hidden: st.isDone, height: 36 }), Button({ action: "toggle" }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
+        HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), Button({ action: "toggle" }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
           Icon(st.isDone ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: st.isDone ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
     if (f === "medium") { const rw = 108, mw = W - 40 - 12 - rw + 4;
       return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, mount(mw, H - 32, 15, 3, false)),
         VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, hero("Série", st.run + " j", 28), Spacer({ minLength: 8 }),
-          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre défi", "next", undefined, { hidden: st.isDone, height: 36 }), main(st.isDone ? "Réussi" : "Fait", "toggle", undefined, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
+          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), main(st.isDone ? "Réussi" : "Fait", "toggle", undefined, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
     const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine));
-    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, other(), doneBtn());
+    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, doneBtn());
     const big = c.text.length > 16 ? 20 : 28;
     if (f === "large")
-      return VStack(col, head, gap(8), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 164, big, 3)), gap(12), week(W - 40), Spacer({ minLength: 12 }), buttons);
+      return VStack(col, head, gap(8), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 134, big, 2)), gap(12), alts, Spacer({ minLength: 12 }), buttons);
     if (f === "extraLarge")
-      return VStack(col, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 190, big, 3)), gap(16), week(W - 40), gap(16),
+      return VStack(col, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 134, big, 2)), gap(12), alts, gap(12), week(W - 40), gap(12),
         pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(W - 40, 64), Spacer({ minLength: 12 }), buttons);
     const cw = (W - 40 - 32) / 2;
     return HStack({ ...root, spacing: 32, align: "top" },
       VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(cw + 8, 190, big, 3)), Spacer({ minLength: 12 }), buttons),
-      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, hero("Série", daysWord(st.run), 34), gap(16), week(cw), gap(16),
+      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, alts, gap(16), week(cw), gap(16),
         pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(cw, 64), Spacer({ minLength: 0 })));
   },
   lockScreen: {
