@@ -1,0 +1,119 @@
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
+const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light: "#F4F4F4", dark: "#2C2C2C" }, ink = { light: "#1A1A1A", dark: "#EFEFEF" }, gray = { light: "#1A1A1AB3", dark: "#EFEFEFB3" }, accent = ink, muted = { light: "#1A1A1A9E", dark: "#EFEFEF8C" } } = {}) => {
+  const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: ink, lineLimit: 1, ...o }), pill = (label, color, { icon, font = 15, ...o }) => HStack({ spacing: 6, clip: "capsule", ...o }, icon ? Icon(icon, { font: 17, weight: "semibold", color }) : null, t(label, font, "semibold", { color, padding: { trailing: icon ? 4 : 0 } }));
+  return { ground, well, ink, gray, accent, muted, t, second: (s, font = 15, o = {}) => t(s, font, "regular", { color: gray, ...o }),
+    main: (label, action, args, o) => Button({ action, args, hidden: o?.hidden }, pill(label, ground, { height: 40, padding: { horizontal: 16 }, background: ink, ...o, hidden: undefined })),
+    quiet: (label, action, args, o) => Button({ action, args, hidden: o?.hidden }, pill(label, ink, { height: 32, padding: { horizontal: 12 }, border: { color: { color: ink, opacity: 0.2 }, width: 1 }, ...o, hidden: undefined })),
+    round: (icon, label, action, args, o) => Button({ action, args, hidden: o?.hidden }, Icon(icon, { label, font: 17, color: gray, width: 32, height: 32, ...o, hidden: undefined })),
+    tile: (name, o = {}) => Icon(name, { font: 20, color: accent, width: 36, height: 36, background: well, cornerRadius: 12, ...o }),
+    hero: (label, value, font = 34, o = {}) => VStack({ align: "leading", spacing: 2 }, t(label, 15, "regular", { color: gray }), t(value, font, "bold", { contentTransition: "numericText", accentable: true, ...o })),
+    pair: (title, line, font = 15, o = {}) => VStack({ align: "leading", spacing: font > 13 ? 6 : 4, maxWidth: "infinity", frameAlign: "leading" }, t(title, font, "semibold", o), line ? t(line, font, "regular", { color: gray, ...o }) : null),
+    root: { containerBackground: { linear: [ground, ground] }, tint: accent, color: ink, lineGap: 3, padding: 4, ...FULL } }; };
+const DAY = 86400000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const dayOf = (when, zone) => {
+  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}([T ][\d:.]+)?$/.test(when)) return dayAt(+when.slice(0, 4), +when.slice(5, 7), +when.slice(8, 10));
+  if (typeof when === "number" && Math.abs(when) < 1e7) return when;
+  const date = new Date(typeof when === "number" && when >= 1e9 && when < 4e9 ? when * 1000 : when ?? NaN), p = {};
+  if (isNaN(date)) return NaN;
+  for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date)) p[type] = +value;
+  return dayAt(p.year, p.month, p.day);
+};
+const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+const daysFrom = (first, n) => Array.from({ length: n }, (_, i) => first + i);
+const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
+const streak = (markOf, today) => { if (markOf(today) === false) return 0; let n = 0; for (let day = markOf(today) ? today : today - 1; markOf(day) && n < 3660; day--) n++; return n; };
+const bestStreak = (markOf, first, today) => { let best = 0, run = 0; for (let day = first; day <= today; day++) { run = markOf(day) ? run + 1 : 0; best = Math.max(best, run); } return best; };
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+
+const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" }, WIDE = { maxWidth: "infinity" }, LOW = { horizontal: -4, bottom: -4 };
+const GROUND = P("#FFBFDC", "#3E162B"), ACCENT = P("#800953", "#FFA9D2"), INK = P("#331123", "#FFECF4");
+const { t, second, main, quiet, round, tile, hero, pair, root } = system({ ground: GROUND, well: P("#FFA3CF", "#53223B"), ink: INK, gray: P("#331123BF", "#FFECF4B8"), accent: ACCENT, muted: P("#331123B8", "#FFECF49E") });
+const KINDS = ["Thème", "Objet", "Couleur", "Technique", "Contrainte"];
+const LISTS = [
+  ["Le reflet", "Les ombres", "Le mouvement", "La symétrie", "Les lignes", "Le contre-jour", "La texture", "Le minimalisme", "La répétition", "La solitude", "La vitesse", "L'attente", "La nature en ville", "Les mains", "Le chaos", "La géométrie", "Le silence", "L'heure dorée", "La nuit", "La pluie", "Le temps qui passe", "La lumière d'une fenêtre", "Un cadre dans le cadre", "Les contrastes", "La foule", "Le vide", "Les courbes", "La perspective", "Le flou", "Le quotidien"],
+  ["Une chaise", "Une porte", "Un escalier", "Une tasse", "Un vélo", "Une fenêtre", "Une clé", "Une feuille d'arbre", "Un panneau", "Une horloge", "Une chaussure", "Un livre", "Une flaque", "Un lampadaire", "Une bouteille", "Une fleur", "Un banc", "Une boîte aux lettres", "Une vieille voiture", "Des lunettes", "Une plante", "Un parapluie", "Un miroir", "Une boîte de conserve", "Un fruit", "Un nuage", "Une ombre portée", "Un graffiti", "Une vitrine", "Une enseigne lumineuse"],
+  ["Du rouge", "Du jaune", "Du bleu", "Du vert", "De l'orange", "Du violet", "Du rose", "Noir et blanc", "Tout en blanc", "Du marron", "Du doré", "Deux couleurs seulement", "Des tons pastel", "Du néon", "Du turquoise", "Une seule couleur vive", "Du gris", "Deux couleurs opposées", "Du bordeaux", "Des tons chauds"],
+  ["Une pose longue", "Un gros plan", "Vue d'en haut", "Vue d'en bas", "Un flou de bougé", "Un filé", "Une silhouette", "La règle des tiers", "Le sujet au centre", "Au grand angle", "Un arrière-plan flou", "Tout net, devant et derrière", "Un panoramique", "Un cadrage vertical", "Au format carré", "Une photo surexposée", "Une photo sous-exposée", "Un reflet dans l'eau", "À travers une vitre", "La mise au point manuelle"],
+  ["Sans bouger d'où tu es", "Une seule photo, pas deux", "À hauteur de genou", "À 10 m de chez toi au plus", "Personne dans l'image", "Un inconnu, avec son accord", "Depuis un transport", "Avant 9 h", "Après le coucher du soleil", "Sans zoom", "Le sujet hors du centre", "Un détail de moins de 5 cm", "Sur ton trajet habituel", "En marchant", "Dans ta cuisine", "Au ras du sol", "Par une fenêtre", "Avec une seule lumière", "Sans regarder l'écran", "À 2 m du sujet, pas plus"],
+];
+const ALL = KINDS.flatMap((kind, k) => LISTS[k].map(text => ({ kind, text })));
+const ONLY = { "Tout": null, "Thèmes": "Thème", "Objets": "Objet", "Couleurs": "Couleur", "Techniques": "Technique", "Contraintes": "Contrainte" };
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const todayOf = ctx => dayOf(ctx.now, ctx.timeZone);
+// The challenge of a day: a fixed shuffle of the list, so that none comes back before all have come. "Autre défi" moves on in it
+const challengeOf = (ctx, day) => {
+  const kind = ONLY[settingsOf(ctx).option] ?? null, list = kind ? ALL.filter(c => c.kind === kind) : ALL, n = list.length;
+  const step = [37, 41, 43, 47, 53].find(a => gcd(a, n) === 1), s = ctx.state.skip || {}, extra = s.day === day ? s.n : 0;
+  return list[(((day + extra) * step) % n + n) % n];
+};
+const doneSet = ctx => new Set(ctx.state.done || []);
+const statsOf = ctx => { const done = doneSet(ctx), today = todayOf(ctx), mark = d => done.has(d) || undefined;
+  return { done, today, isDone: done.has(today), run: streak(mark, today), best: bestStreak(mark, Math.min(today, ...done), today), month: daysFrom(today - 29, 30).filter(d => done.has(d)).length }; };
+const daysWord = n => n + (n > 1 ? " jours" : " jour"), monthWord = n => n + (n > 1 ? " défis réussis" : " défi réussi") + " en 30 jours";
+
+widget = {
+  layout: 2,
+  settings: {
+    option: { title: "Type de défi", type: "list", choices: Object.keys(ONLY), default: "Tout" },
+  },
+  initialState: { done: [], skip: null },
+  refreshMinutes: 720,
+  timeline(ctx) { return midnights(ctx.now); },
+  actions: {
+    toggle(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; ctx.state.done = done.includes(today) ? done.filter(d => d !== today) : [...done, today].filter(d => d > today - 400); },
+    log(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; if (!done.includes(today)) ctx.state.done = [...done, today].filter(d => d > today - 400); },
+    next(ctx) { const today = todayOf(ctx), s = ctx.state.skip; ctx.state.skip = { day: today, n: s && s.day === today ? s.n + 1 : 1 }; },
+  },
+  extraWide: ctx => widget.render(ctx),
+  render(ctx) {
+    const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today);
+    const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n });
+    const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" });
+    const doneBtn = (o = {}) => main(st.isDone ? "Défi réussi" : "C'est fait", "toggle", undefined, { icon: st.isDone ? "check-circle" : "camera", ...WIDE, ...o });
+    const other = (o = {}) => quiet("Autre défi", "next", undefined, { icon: "shuffle", height: 40, hidden: st.isDone, ...o });
+    // The motif: a slide mount. The thick frame holds the date, its window holds the challenge
+    const mount = (w, h, size, lines, dated = true) => ZStack({ width: w, height: h },
+      RoundedRectangle({ radius: 16, fill: ACCENT }),
+      VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 10, top: 10, bottom: dated ? 0 : 10 } },
+        VStack({ align: "leading", spacing: dated ? 4 : 8, padding: dated ? 12 : 10, background: GROUND, cornerRadius: 8, ...FULL, frameAlign: "topLeading" },
+          second(c.kind, 15), t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
+        dated ? t("Défi du " + date, 13, "semibold", { color: GROUND, height: 26 }) : null));
+    const week = (w) => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
+      return HStack({ spacing: 0, width: w, label: st.run ? "Série de " + daysWord(st.run) : "Aucun défi cette semaine" }, days.map(d => { const on = st.done.has(d), now = d === st.today;
+        return VStack({ spacing: 6, width: cw }, t(sayDay(d, ctx.locale, { weekday: "narrow" }), 13, now ? "bold" : "regular", { color: now ? INK : { color: INK, opacity: 0.7 }, label: sayDay(d, ctx.locale, { weekday: "long" }) + (on ? ", réussi" : ", pas fait") }),
+          ZStack({ width: 20, height: 20 }, Circle({ fill: on ? ACCENT : { color: INK, opacity: 0.18 } }), now && !on ? Circle({ stroke: ACCENT, lineWidth: 2 }) : null)); })); };
+    const history = (w, h) => Dots({ data: daysFrom(st.today - 41, 42).map(d => (st.done.has(d) ? 1 : 0)), columns: 14, gap: 0.3, shape: "rounded", color: ACCENT, today: 41, width: w, height: h, label: monthWord(st.month) });
+    const runLine = st.run ? "Série de " + daysWord(st.run) : "Pas encore de série";
+    if (f === "small")
+      return VStack(col, t(c.text, 17, "bold", { lineLimit: 3, ...LEFT, accentable: true }), Spacer({ minLength: 8 }),
+        HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre défi", "next", undefined, { hidden: st.isDone, height: 36 }), Button({ action: "toggle" }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
+          Icon(st.isDone ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: st.isDone ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
+    if (f === "medium") { const rw = 108, mw = W - 40 - 12 - rw + 4;
+      return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, mount(mw, H - 32, 15, 3, false)),
+        VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, hero("Série", st.run + " j", 28), Spacer({ minLength: 8 }),
+          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre défi", "next", undefined, { hidden: st.isDone, height: 36 }), main(st.isDone ? "Réussi" : "Fait", "toggle", undefined, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
+    const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine));
+    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, other(), doneBtn());
+    const big = c.text.length > 16 ? 20 : 28;
+    if (f === "large")
+      return VStack(col, head, gap(8), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 164, big, 3)), gap(12), week(W - 40), Spacer({ minLength: 12 }), buttons);
+    if (f === "extraLarge")
+      return VStack(col, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 190, big, 3)), gap(16), week(W - 40), gap(16),
+        pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(W - 40, 64), Spacer({ minLength: 12 }), buttons);
+    const cw = (W - 40 - 32) / 2;
+    return HStack({ ...root, spacing: 32, align: "top" },
+      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, head, gap(12), VStack({ margin: { horizontal: -4 } }, mount(cw + 8, 190, big, 3)), Spacer({ minLength: 12 }), buttons),
+      VStack({ align: "leading", spacing: 0, width: cw, maxHeight: "infinity" }, hero("Série", daysWord(st.run), 34), gap(16), week(cw), gap(16),
+        pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(cw, 64), Spacer({ minLength: 0 })));
+  },
+  lockScreen: {
+    circular: ctx => { const st = statsOf(ctx); return VStack({ spacing: 0 }, Icon(st.isDone ? "check-circle" : "camera", { font: 17, label: st.isDone ? "Défi réussi" : "Défi à faire" }), Text(String(st.run), { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
+    rectangular: ctx => { const st = statsOf(ctx), c = challengeOf(ctx, st.today);
+      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text(st.isDone ? "Défi photo réussi" : "Défi photo", { font: 15, weight: "semibold", lineLimit: 1 }), Text(c.text, { font: 15, lineLimit: 2, minScale: 0.6 })); },
+    inline: ctx => Text(challengeOf(ctx, todayOf(ctx)).text, { lineLimit: 1 }),
+  },
+  control: ctx => { const st = statsOf(ctx); return { title: "Défi fait", value: st.isDone ? "Réussi" : "À faire", icon: "check", action: "log" }; },
+};

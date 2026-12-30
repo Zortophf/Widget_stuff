@@ -9,6 +9,7 @@ Sauvegarde des widgets d'écran d'accueil créés avec Claude (iPhone / iPad, iO
 | `courses/` | Liste de courses triée par rayon | https://claude.ai/artifact/LR14FJ7rzEQzQpCETh3pUQ |
 | `mot-du-jour/` | Un mot par jour, anglais ou français, 3 niveaux | https://claude.ai/artifact/FVjmsPL4RuxHy7eBsfA8cG |
 | `ephemeride/` | Tous les événements historiques du jour, page par page, façon une de journal | https://claude.ai/artifact/Df4awNr8MgJYQWuv7ztW9V |
+| `defi-photo/` | Un défi photo par jour : thème, objet, couleur, technique ou contrainte | https://claude.ai/artifact/NA7pYSJjNWjysEB1V7eebt |
 
 Chaque dossier contient :
 - `widget.js` : le code du widget
