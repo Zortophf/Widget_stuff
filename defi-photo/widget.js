@@ -41,6 +41,31 @@ const LISTS = [
   ["L'écorce d'un arbre", "Un insecte", "Un oiseau", "De la mousse", "Des gouttes de rosée", "Un coucher de soleil", "Un lever de soleil", "Le ciel et ses nuages", "Une fleur sauvage", "Des herbes hautes", "Un champignon", "Des feuilles mortes", "L'eau qui coule", "Une pierre", "Des racines", "Un arbre seul", "Le vent dans les arbres", "Un chemin de terre", "Une toile d'araignée", "La brume", "Un paysage et son horizon", "Des traces dans la terre", "Une branche nue", "Le reflet d'un lac", "Une plante dans le béton", "Des fruits sur l'arbre", "Les couleurs de la saison", "Un animal, de loin", "Le soleil dans les feuilles", "Une feuille à contre-jour"],
   ["Une façade", "Un passage piéton", "Les toits", "Un pont", "Une rue vide", "Une terrasse de café", "Un reflet dans une vitre", "Un escalier dehors", "Les lignes d'un immeuble", "Un arrêt de bus", "La ville la nuit", "Un marché", "Un chantier", "Un pochoir sur un mur", "Une bouche de métro", "Un feu tricolore", "Des vélos garés", "Une ruelle", "Une porte d'immeuble", "Un balcon", "La ville vue d'en haut", "Les passants", "Une place", "Les câbles et les fils", "Une vieille enseigne", "Les pavés", "Une gare", "Un parking", "Un mur coloré", "L'ombre des bâtiments"],
 ];
+// What a challenge means, in a few words. One that says itself takes the line of its kind
+const WHY = {
+  "Le reflet": "Une image renvoyée : eau, vitre…", "Les ombres": "L'ombre est le vrai sujet", "Le mouvement": "Montre que ça bouge", "La symétrie": "Deux moitiés pareilles",
+  "Les lignes": "Des lignes guident le regard", "Le contre-jour": "Le soleil derrière le sujet", "La texture": "Une matière qu'on veut toucher", "Le minimalisme": "Peu d'éléments, beaucoup de vide",
+  "La répétition": "Le même motif plusieurs fois", "La solitude": "Un seul sujet, isolé", "La vitesse": "Quelque chose qui va vite", "L'attente": "Quelqu'un ou quelque chose attend",
+  "La nature en ville": "Du vert au milieu du béton", "Les mains": "Des mains en action", "Le chaos": "Du désordre, plein de choses", "La géométrie": "Des formes : cercles, carrés…",
+  "Le silence": "Un lieu calme, sans agitation", "L'heure dorée": "Lumière dorée, tôt ou tard", "La nuit": "Une photo prise de nuit", "La pluie": "Pluie, gouttes ou sol mouillé",
+  "Le temps qui passe": "Usure, rouille, vieux objets", "La lumière d'une fenêtre": "Sujet éclairé par une fenêtre", "Un cadre dans le cadre": "Sujet vu par une porte, un trou…",
+  "Les contrastes": "Clair contre sombre, ou opposés", "La foule": "Beaucoup de gens ensemble", "Le vide": "Un grand espace vide autour", "Les courbes": "Des formes rondes ou sinueuses",
+  "La perspective": "Des lignes qui filent au loin", "Le flou": "Une partie de l'image floue", "Le quotidien": "Un moment banal de ta journée",
+  "Une pose longue": "Pose lente : ce qui bouge file", "Un gros plan": "Tout près du sujet", "Vue d'en haut": "L'appareil au-dessus du sujet", "Vue d'en bas": "Le sujet vu par en dessous",
+  "Un flou de bougé": "Bouge l'appareil pendant la photo", "Un filé": "Suis un sujet rapide : fond flou", "Une silhouette": "Sujet tout noir sur fond clair", "La règle des tiers": "Sujet sur un tiers de l'image",
+  "Le sujet au centre": "Le sujet pile au milieu", "Au grand angle": "Objectif 0,5× : vue très large", "Un arrière-plan flou": "Mode Portrait : le fond est flou",
+  "Tout net, devant et derrière": "Net du premier plan jusqu'au fond", "Un panoramique": "Mode Pano : vue très large", "Un cadrage vertical": "Le téléphone tenu droit",
+  "Au format carré": "Une photo au format 1:1", "Une photo surexposée": "Très claire, presque blanche", "Une photo sous-exposée": "Très sombre, peu de lumière", "Un reflet dans l'eau": "Le sujet vu dans l'eau",
+  "À travers une vitre": "Photo prise derrière une vitre", "La mise au point manuelle": "Touche l'écran pour choisir le net",
+  "Personne dans l'image": "Aucune personne visible", "Un inconnu, avec son accord": "Demande-lui avant la photo", "Depuis un transport": "Depuis un bus, un train…", "Sans zoom": "Rapproche-toi à pied",
+  "Le sujet hors du centre": "Le sujet décalé sur un côté", "Au ras du sol": "L'appareil tout près du sol", "Sans regarder l'écran": "Vise à l'aveugle, puis regarde", "Avec une seule lumière": "Une seule source : lampe, soleil…",
+  "Un détail de moins de 5 cm": "Un tout petit détail, de près", "À hauteur de genou": "L'appareil au niveau du genou",
+  "De la mousse": "La plante verte des pierres", "Une branche nue": "Une branche sans feuilles", "Un paysage et son horizon": "Vue large avec l'horizon", "Une feuille à contre-jour": "Le soleil derrière la feuille",
+  "Un pochoir sur un mur": "Dessin peint à travers un gabarit", "Les câbles et les fils": "Fils électriques, câbles", "Deux couleurs opposées": "Comme bleu et orange", "Des tons pastel": "Des couleurs douces et pâles", "Des tons chauds": "Rouge, orange, jaune",
+};
+const KIND_WHY = { "Thème": "Une idée à montrer en photo", "Objet": "Cet objet est le sujet principal", "Couleur": "Cette couleur domine l'image", "Technique": "Une façon de prendre la photo",
+  "Contrainte": "Une règle à suivre pour la photo", "Nature": "Trouve-le et fais-en le sujet", "Ville": "Trouve-le et fais-en le sujet" };
+const whyOf = c => WHY[c.text] ?? KIND_WHY[c.kind];
 const ALL = KINDS.flatMap((kind, k) => LISTS[k].map(text => ({ kind, text })));
 const ONLY = { "Tout": null, "Thèmes": "Thème", "Objets": "Objet", "Couleurs": "Couleur", "Techniques": "Technique", "Contraintes": "Contrainte", "Nature": "Nature", "Ville": "Ville" };
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -73,7 +98,7 @@ widget = {
   settings: {
     option: { title: "Type de défi", type: "list", choices: Object.keys(ONLY), default: "Tout" },
   },
-  initialState: { done: [], skip: null, marks: {} },
+  initialState: { done: [], skip: null, marks: {}, help: false },
   refreshMinutes: 720,
   timeline(ctx) { return midnights(ctx.now); },
   actions: {
@@ -85,44 +110,49 @@ widget = {
     combo(ctx) { const today = todayOf(ctx), m = markOf(ctx, today); setMark(ctx, today, m.combo ? { picks: [], combo: false } : { picks: daysFrom(0, PICKS), combo: true }); },
     log(ctx) { const today = todayOf(ctx); if (!ptsOf(markOf(ctx, today))) setMark(ctx, today, { picks: [shownOf(ctx, today)], combo: false }); },
     next(ctx) { const today = todayOf(ctx); ctx.state.skip = { day: today, n: (shownOf(ctx, today) + 1) % PICKS }; },
+    // Shows what each challenge means, in place of its name, until a second tap
+    help(ctx) { ctx.state.help = !ctx.state.help; },
   },
-  leftOut: { small: ["combo"], medium: ["combo"], large: ["next"], extraLarge: ["next"] },   // large and up show the 3 proposals at once
+  leftOut: { small: ["combo", "help"], medium: ["combo"], large: ["next"], extraLarge: ["next"] },   // large and up show the 3 proposals at once
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
-    const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today), m = st.m;
+    const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today), m = st.m, why = !!ctx.state.help;
     const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n });
     const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" }), has = k => m.combo || m.picks.includes(k);
     const doneBtn = (o = {}) => main(has(c.k) ? "Fait · 1 pt" : "C'est fait", "pick", { k: c.k }, { icon: has(c.k) ? "check-circle" : "camera", ...WIDE, ...o });
     const comboBtn = quiet(m.combo ? "Combo 5 pts" : "Les 3 en 1", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", height: 40, width: 150 });
+    const helpBtn = (o = {}) => round("question", why ? "Masquer les définitions" : "Voir les définitions", "help", undefined, { style: why ? "fill" : undefined, color: why ? ACCENT : { color: INK, opacity: 0.7 }, frameAlign: "trailing", ...o });
     const others = proposalsOf(ctx, st.today).filter(p => p.k !== c.k);
-    // The other proposals of the day: a tap ticks one, 1 point each
+    // The other proposals of the day: a tap ticks one, 1 point each. With the definitions on, the second line says what it means
     const alt = p => { const on = has(p.k);
       return Button({ action: "pick", args: { k: p.k } }, HStack({ spacing: 12, height: 36, maxWidth: "infinity" },
         Icon(on ? "check-circle" : "circle", { font: 20, style: on ? "fill" : "regular", color: on ? ACCENT : { color: INK, opacity: 0.6 }, label: (on ? "Fait : " : "Pas fait : ") + p.text }),
-        VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)))); };
+        why ? VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, t(p.text, 15, "semibold", LEFT), second(whyOf(p), 13, LEFT))
+          : VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)))); };
     const alts = VStack({ spacing: 0, ...WIDE }, others.map(alt));
-    // The motif: a slide mount. The thick frame holds the date, its window holds the challenge
+    // The motif: a slide mount. The thick frame holds the date, its window holds the challenge, or what it means
     const mount = (w, h, size, lines, dated = true) => ZStack({ width: w, height: h },
       RoundedRectangle({ radius: 16, fill: ACCENT }),
       VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 10, top: 10, bottom: dated ? 0 : 10 } },
         VStack({ align: "leading", spacing: dated ? 4 : 8, padding: dated ? 12 : 10, background: GROUND, cornerRadius: 8, ...FULL, frameAlign: "topLeading" },
-          second("Choix " + (c.k + 1) + " · " + c.kind, 15), t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
+          why ? second(c.text, dated ? 15 : 13, { lineLimit: 2, ...LEFT }) : second("Choix " + (c.k + 1) + " · " + c.kind, 15, LEFT),
+          why ? t(whyOf(c), dated ? 17 : 15, "semibold", { lineLimit: dated ? 2 : 3, ...LEFT }) : t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
         dated ? t("Défi du " + date + (st.todayPts ? " · " + ptsWord(st.todayPts) : ""), 13, "semibold", { color: GROUND, height: 26 }) : null));
     const week = (w) => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
       return HStack({ spacing: 0, width: w, label: st.run ? "Série de " + daysWord(st.run) : "Aucun défi cette semaine" }, days.map(d => { const on = st.done.has(d), now = d === st.today;
         return VStack({ spacing: 6, width: cw }, t(sayDay(d, ctx.locale, { weekday: "narrow" }), 13, now ? "bold" : "regular", { color: now ? INK : { color: INK, opacity: 0.7 }, label: sayDay(d, ctx.locale, { weekday: "long" }) + (on ? ", " + ptsWord(ptsOf(markOf(ctx, d))) : ", pas fait") }),
           ZStack({ width: 20, height: 20 }, Circle({ fill: on ? ACCENT : { color: INK, opacity: 0.18 } }), now && !on ? Circle({ stroke: ACCENT, lineWidth: 2 }) : null)); })); };
     const history = (w, h) => Dots({ data: daysFrom(st.today - 41, 42).map(d => (st.done.has(d) ? Math.max(0.4, ptsOf(markOf(ctx, d)) / COMBO) : 0)), columns: 14, gap: 0.3, shape: "rounded", color: ACCENT, today: 41, width: w, height: h, label: monthWord(st.month) });
-    const runLine = ptsWord(st.total) + " · " + (st.run ? "série de " + daysWord(st.run) : "pas encore de série");
+    const runLine = ptsWord(st.total) + " · série " + st.run + " j";
     if (f === "small")
       return VStack(col, t(c.text, 17, "bold", { lineLimit: 3, ...LEFT, accentable: true }), Spacer({ minLength: 8 }),
         HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), Button({ action: "pick", args: { k: c.k } }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
           Icon(has(c.k) ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: has(c.k) ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
     if (f === "medium") { const rw = 108, mw = W - 40 - 12 - rw + 4;
       return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, mount(mw, H - 32, 15, 3, false)),
-        VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, hero("Points", String(st.total), 28), Spacer({ minLength: 8 }),
+        VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, HStack({ align: "top", spacing: 4, ...WIDE }, hero("Points", String(st.total), 28), Spacer({ minLength: 0 }), VStack({ margin: { top: -4, trailing: -4 } }, helpBtn())), Spacer({ minLength: 8 }),
           VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), main(has(c.k) ? "Réussi" : "Fait", "pick", { k: c.k }, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
-    const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine));
+    const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine), VStack({ margin: { trailing: -4 } }, helpBtn({ height: 40 })));
     const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, comboBtn, doneBtn());
     const big = c.text.length > 16 ? 20 : 28;
     if (f === "large")
