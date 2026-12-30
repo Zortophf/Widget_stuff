@@ -46,7 +46,7 @@ const ONLY = { "Tout": null, "Thèmes": "Thème", "Objets": "Objet", "Couleurs":
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const todayOf = ctx => dayOf(ctx.now, ctx.timeZone);
 // 3 proposals a day, from a fixed shuffle of the list, so that none comes back before all have come. The person picks the one that they can do
-const PICKS = 3;
+const PICKS = 3, COMBO = 5;
 const proposalsOf = (ctx, day) => {
   const kind = ONLY[settingsOf(ctx).option] ?? null, list = kind ? ALL.filter(c => c.kind === kind) : ALL, n = list.length;
   const step = [37, 41, 43, 47, 53].find(a => gcd(a, n) === 1);
@@ -54,36 +54,52 @@ const proposalsOf = (ctx, day) => {
 };
 const shownOf = (ctx, day) => { const s = ctx.state.skip || {}; return s.day === day ? ((s.n % PICKS) + PICKS) % PICKS : 0; };
 const challengeOf = (ctx, day) => proposalsOf(ctx, day)[shownOf(ctx, day)];
-const doneSet = ctx => new Set(ctx.state.done || []);
-const statsOf = ctx => { const done = doneSet(ctx), today = todayOf(ctx), mark = d => done.has(d) || undefined;
-  return { done, today, isDone: done.has(today), run: streak(mark, today), best: bestStreak(mark, Math.min(today, ...done), today), month: daysFrom(today - 29, 30).filter(d => done.has(d)).length }; };
-const daysWord = n => n + (n > 1 ? " jours" : " jour"), monthWord = n => n + (n > 1 ? " défis réussis" : " défi réussi") + " en 30 jours";
+// Points: 1 for each challenge done, 5 when the 3 are on 1 photo. `marks` keeps them by day; a day in `done` with no mark (older version) is 1 point
+const markOf = (ctx, day) => (ctx.state.marks || {})[day] ?? ((ctx.state.done || []).includes(day) ? { picks: [0], combo: false } : { picks: [], combo: false });
+const ptsOf = m => (m.combo ? COMBO : (m.picks || []).length);
+const setMark = (ctx, day, m) => {
+  const marks = Object.fromEntries(Object.entries(ctx.state.marks || {}).filter(([d]) => +d > day - 400 && +d !== day)), empty = !ptsOf(m);
+  if (!empty) marks[day] = { picks: [...new Set(m.picks || [])].sort(), combo: !!m.combo };
+  const done = (ctx.state.done || []).filter(d => d !== day && d > day - 400);
+  ctx.state.marks = marks; ctx.state.done = empty ? done : [...done, day];
+};
+const statsOf = ctx => { const done = new Set(ctx.state.done || []), today = todayOf(ctx), mark = d => done.has(d) || undefined, m = markOf(ctx, today);
+  const total = [...done].reduce((sum, d) => sum + ptsOf(markOf(ctx, d)), 0);
+  return { done, today, m, todayPts: ptsOf(m), isDone: done.has(today), total, run: streak(mark, today), best: bestStreak(mark, Math.min(today, ...done), today), month: daysFrom(today - 29, 30).filter(d => done.has(d)).length }; };
+const daysWord = n => n + (n > 1 ? " jours" : " jour"), monthWord = n => n + (n > 1 ? " jours réussis" : " jour réussi") + " en 30 jours", ptsWord = n => n + (n > 1 ? " pts" : " pt");
 
 widget = {
   layout: 2,
   settings: {
     option: { title: "Type de défi", type: "list", choices: Object.keys(ONLY), default: "Tout" },
   },
-  initialState: { done: [], skip: null },
+  initialState: { done: [], skip: null, marks: {} },
   refreshMinutes: 720,
   timeline(ctx) { return midnights(ctx.now); },
   actions: {
-    toggle(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; ctx.state.done = done.includes(today) ? done.filter(d => d !== today) : [...done, today].filter(d => d > today - 400); },
-    log(ctx) { const today = todayOf(ctx), done = ctx.state.done || []; if (!done.includes(today)) ctx.state.done = [...done, today].filter(d => d > today - 400); },
+    // Ticks 1 challenge of today on or off (1 point each)
+    pick(ctx, a) { const today = todayOf(ctx), m = markOf(ctx, today), k = ((a?.k ?? 0) % PICKS + PICKS) % PICKS;
+      const picks = m.combo ? daysFrom(0, PICKS).filter(x => x !== k) : m.picks.includes(k) ? m.picks.filter(x => x !== k) : [...m.picks, k];
+      setMark(ctx, today, { picks, combo: false }); },
+    // The 3 challenges on the same photo: 5 points
+    combo(ctx) { const today = todayOf(ctx), m = markOf(ctx, today); setMark(ctx, today, m.combo ? { picks: [], combo: false } : { picks: daysFrom(0, PICKS), combo: true }); },
+    log(ctx) { const today = todayOf(ctx); if (!ptsOf(markOf(ctx, today))) setMark(ctx, today, { picks: [shownOf(ctx, today)], combo: false }); },
     next(ctx) { const today = todayOf(ctx); ctx.state.skip = { day: today, n: (shownOf(ctx, today) + 1) % PICKS }; },
-    show(ctx, a) { ctx.state.skip = { day: todayOf(ctx), n: ((a?.k ?? 0) % PICKS + PICKS) % PICKS }; },
   },
+  leftOut: { small: ["combo"], medium: ["combo"], large: ["next"], extraLarge: ["next"] },   // large and up show the 3 proposals at once
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
-    const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today);
+    const f = ctx.family, W = ctx.width, H = ctx.height, st = statsOf(ctx), c = challengeOf(ctx, st.today), m = st.m;
     const col = { ...root, align: "leading", spacing: 0 }, gap = n => Spacer({ minLength: n, maxHeight: n });
-    const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" });
-    const doneBtn = (o = {}) => main(st.isDone ? "Défi réussi" : "C'est fait", "toggle", undefined, { icon: st.isDone ? "check-circle" : "camera", ...WIDE, ...o });
+    const date = sayDay(st.today, ctx.locale, { day: "numeric", month: "long" }), has = k => m.combo || m.picks.includes(k);
+    const doneBtn = (o = {}) => main(has(c.k) ? "Fait · 1 pt" : "C'est fait", "pick", { k: c.k }, { icon: has(c.k) ? "check-circle" : "camera", ...WIDE, ...o });
+    const comboBtn = quiet(m.combo ? "Combo 5 pts" : "Les 3 en 1", "combo", undefined, { icon: m.combo ? "check-circle" : "sparkle", height: 40, width: 150 });
     const others = proposalsOf(ctx, st.today).filter(p => p.k !== c.k);
-    // The other proposals of the day, for a day when the first cannot be done. A tap puts one in the mount
-    const alt = p => Button({ action: "show", args: { k: p.k } }, HStack({ spacing: 12, height: 36, maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)),
-      Icon("arrow-up", { font: 17, color: { color: INK, opacity: 0.7 }, label: "Prendre ce défi : " + p.text })));
+    // The other proposals of the day: a tap ticks one, 1 point each
+    const alt = p => { const on = has(p.k);
+      return Button({ action: "pick", args: { k: p.k } }, HStack({ spacing: 12, height: 36, maxWidth: "infinity" },
+        Icon(on ? "check-circle" : "circle", { font: 20, style: on ? "fill" : "regular", color: on ? ACCENT : { color: INK, opacity: 0.6 }, label: (on ? "Fait : " : "Pas fait : ") + p.text }),
+        VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, second("Choix " + (p.k + 1) + " · " + p.kind, 13), t(p.text, 15, "semibold", LEFT)))); };
     const alts = VStack({ spacing: 0, ...WIDE }, others.map(alt));
     // The motif: a slide mount. The thick frame holds the date, its window holds the challenge
     const mount = (w, h, size, lines, dated = true) => ZStack({ width: w, height: h },
@@ -91,23 +107,23 @@ widget = {
       VStack({ spacing: 0, width: w, height: h, padding: { horizontal: 10, top: 10, bottom: dated ? 0 : 10 } },
         VStack({ align: "leading", spacing: dated ? 4 : 8, padding: dated ? 12 : 10, background: GROUND, cornerRadius: 8, ...FULL, frameAlign: "topLeading" },
           second("Choix " + (c.k + 1) + " · " + c.kind, 15), t(c.text, size, "bold", { lineLimit: lines, ...LEFT, accentable: true }), Spacer({ minLength: 0 })),
-        dated ? t("Défi du " + date, 13, "semibold", { color: GROUND, height: 26 }) : null));
+        dated ? t("Défi du " + date + (st.todayPts ? " · " + ptsWord(st.todayPts) : ""), 13, "semibold", { color: GROUND, height: 26 }) : null));
     const week = (w) => { const days = daysFrom(st.today - 6, 7), cw = w / 7;
       return HStack({ spacing: 0, width: w, label: st.run ? "Série de " + daysWord(st.run) : "Aucun défi cette semaine" }, days.map(d => { const on = st.done.has(d), now = d === st.today;
-        return VStack({ spacing: 6, width: cw }, t(sayDay(d, ctx.locale, { weekday: "narrow" }), 13, now ? "bold" : "regular", { color: now ? INK : { color: INK, opacity: 0.7 }, label: sayDay(d, ctx.locale, { weekday: "long" }) + (on ? ", réussi" : ", pas fait") }),
+        return VStack({ spacing: 6, width: cw }, t(sayDay(d, ctx.locale, { weekday: "narrow" }), 13, now ? "bold" : "regular", { color: now ? INK : { color: INK, opacity: 0.7 }, label: sayDay(d, ctx.locale, { weekday: "long" }) + (on ? ", " + ptsWord(ptsOf(markOf(ctx, d))) : ", pas fait") }),
           ZStack({ width: 20, height: 20 }, Circle({ fill: on ? ACCENT : { color: INK, opacity: 0.18 } }), now && !on ? Circle({ stroke: ACCENT, lineWidth: 2 }) : null)); })); };
-    const history = (w, h) => Dots({ data: daysFrom(st.today - 41, 42).map(d => (st.done.has(d) ? 1 : 0)), columns: 14, gap: 0.3, shape: "rounded", color: ACCENT, today: 41, width: w, height: h, label: monthWord(st.month) });
-    const runLine = st.run ? "Série de " + daysWord(st.run) : "Pas encore de série";
+    const history = (w, h) => Dots({ data: daysFrom(st.today - 41, 42).map(d => (st.done.has(d) ? Math.max(0.4, ptsOf(markOf(ctx, d)) / COMBO) : 0)), columns: 14, gap: 0.3, shape: "rounded", color: ACCENT, today: 41, width: w, height: h, label: monthWord(st.month) });
+    const runLine = ptsWord(st.total) + " · " + (st.run ? "série de " + daysWord(st.run) : "pas encore de série");
     if (f === "small")
       return VStack(col, t(c.text, 17, "bold", { lineLimit: 3, ...LEFT, accentable: true }), Spacer({ minLength: 8 }),
-        HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), Button({ action: "toggle" }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
-          Icon(st.isDone ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: st.isDone ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
+        HStack({ spacing: 8, margin: LOW }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), Button({ action: "pick", args: { k: c.k } }, HStack({ spacing: 6, height: 36, padding: { horizontal: 8 }, background: INK, clip: "capsule", ...WIDE },
+          Icon(has(c.k) ? "check-circle" : "camera", { font: 17, weight: "semibold", color: GROUND, label: has(c.k) ? "Défi réussi" : "Défi pas encore fait" }), t("Fait", 15, "semibold", { color: GROUND, padding: { trailing: 4 } })))));
     if (f === "medium") { const rw = 108, mw = W - 40 - 12 - rw + 4;
       return HStack({ ...root, spacing: 12, align: "top" }, VStack({ margin: { leading: -4, vertical: -4 } }, mount(mw, H - 32, 15, 3, false)),
-        VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, hero("Série", st.run + " j", 28), Spacer({ minLength: 8 }),
-          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), main(st.isDone ? "Réussi" : "Fait", "toggle", undefined, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
+        VStack({ align: "leading", spacing: 0, width: rw, maxHeight: "infinity" }, hero("Points", String(st.total), 28), Spacer({ minLength: 8 }),
+          VStack({ margin: { trailing: -4, bottom: -4 } }, HStack({ spacing: 8 }, round("shuffle", "Autre proposition", "next", undefined, { height: 36 }), main(has(c.k) ? "Réussi" : "Fait", "pick", { k: c.k }, { height: 36, padding: { horizontal: 12 }, ...WIDE }))))); }
     const head = HStack({ spacing: 12, height: 40 }, tile("camera"), pair("Défi photo du jour", runLine));
-    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, doneBtn());
+    const buttons = HStack({ spacing: 8, ...WIDE, margin: LOW }, comboBtn, doneBtn());
     const big = c.text.length > 16 ? 20 : 28;
     if (f === "large")
       return VStack(col, head, gap(8), VStack({ margin: { horizontal: -4 } }, mount(W - 32, 134, big, 2)), gap(12), alts, Spacer({ minLength: 12 }), buttons);
@@ -121,10 +137,10 @@ widget = {
         pair("Les 6 dernières semaines", monthWord(st.month) + " · record " + daysWord(st.best)), gap(8), history(cw, 64), Spacer({ minLength: 0 })));
   },
   lockScreen: {
-    circular: ctx => { const st = statsOf(ctx); return VStack({ spacing: 0 }, Icon(st.isDone ? "check-circle" : "camera", { font: 17, label: st.isDone ? "Défi réussi" : "Défi à faire" }), Text(String(st.run), { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
+    circular: ctx => { const st = statsOf(ctx); return VStack({ spacing: 0 }, Icon(st.isDone ? "check-circle" : "camera", { font: 17, label: st.isDone ? "Défi réussi" : "Défi à faire" }), Text(String(st.total), { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
     rectangular: ctx => { const st = statsOf(ctx), c = challengeOf(ctx, st.today);
-      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text(st.isDone ? "Défi photo réussi" : "Défi photo", { font: 15, weight: "semibold", lineLimit: 1 }), Text(c.text, { font: 15, lineLimit: 2, minScale: 0.6 })); },
+      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text(st.isDone ? "Défi photo · " + ptsWord(st.todayPts) : "Défi photo", { font: 15, weight: "semibold", lineLimit: 1 }), Text(c.text, { font: 15, lineLimit: 2, minScale: 0.6 })); },
     inline: ctx => Text(challengeOf(ctx, todayOf(ctx)).text, { lineLimit: 1 }),
   },
-  control: ctx => { const st = statsOf(ctx); return { title: "Défi fait", value: st.isDone ? "Réussi" : "À faire", icon: "check", action: "log" }; },
+  control: ctx => { const st = statsOf(ctx); return { title: "Défi fait", value: st.isDone ? ptsWord(st.todayPts) : "À faire", icon: "check", action: "log" }; },
 };
